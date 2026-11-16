@@ -153,7 +153,21 @@ public:
             if (!dst_queue->ready())
               return Result::Dropped;
 
-            auto r = dst_queue->next_avail();
+            L4virtio::Svr::Virtqueue::Request r;
+            try
+              {
+                r = dst_queue->next_avail();
+              }
+            catch (L4virtio::Svr::Bad_avail_entry &e)
+              {
+                Dbg(Dbg::Request, Dbg::Warn, "REQ")
+                  .printf("%s: bad available ring exception: %s"
+                          " -- signal device error in destination device %p.\n",
+                          __PRETTY_FUNCTION__, e.message(), dst_dev);
+
+                dst_dev->device_error();
+                return Result::Exception; // Must not touch the dst queues anymore.
+              }
 
             if (L4_UNLIKELY(!r))
               {
