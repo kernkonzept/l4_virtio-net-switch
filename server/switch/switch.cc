@@ -215,8 +215,19 @@ Virtio_switch::handle_l4virtio_port_tx(L4virtio_port *port)
 
       try
         {
-          // throws Bad_descriptor exceptions raised on SRC port
+          // throws Bad_avail_entry and Bad_descriptor exceptions raised on
+          // source port
           handle_tx_requests(port, num_reqs_handled);
+        }
+      catch (L4virtio::Svr::Bad_avail_entry &e)
+        {
+            Dbg(Dbg::Port, Dbg::Warn, "REQ")
+              .printf("%s: caught bad available ring exception: %s"
+                      " -- Signal device error on device %p.\n",
+                      __PRETTY_FUNCTION__, e.message(), port);
+            port->device_error();
+            all_rx_notify_emit_and_enable();
+            return false;
         }
       catch (L4virtio::Svr::Bad_descriptor &e)
         {
